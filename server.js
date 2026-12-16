@@ -71,7 +71,7 @@ app.post("/api/mpesa/stk-push", async (req, res) => {
     const email =
       req.body?.email && String(req.body.email).includes("@")
         ? String(req.body.email).trim()
-        : "rononicholas1990@gmail.com";
+        : "nicholasrono444@gmail.com";
 
     const response = await fetch("https://api.paystack.co/charge", {
       method: "POST",
