@@ -1,165 +1,79 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>M-Pesa STK Push Checkout</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #f4f6f8;
-      padding: 16px;
-    }
-    .card {
-      width: 100%;
-      max-width: 400px;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
-    }
-    h1 { margin: 0 0 6px; font-size: 1.35rem; color: #111827; }
-    p.sub { margin: 0 0 20px; font-size: 0.9rem; color: #4b5563; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
-    input {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      font-size: 1rem;
-      margin-bottom: 16px;
-    }
-    input:focus { outline: none; border-color: #15803d; box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.15); }
-    button {
-      width: 100%;
-      padding: 13px;
-      border: none;
-      border-radius: 8px;
-      background: #15803d;
-      color: #ffffff;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:disabled { background: #9ca3af; cursor: not-allowed; }
-    .box {
-      margin-top: 16px;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      line-height: 1.45;
-      display: none;
-    }
-    .box.info { display: block; background: #eff6ff; color: #1e3a8a; }
-    .box.success { display: block; background: #ecfdf5; color: #065f46; }
-    .box.error { display: block; background: #fef2f2; color: #991b1b; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>Pay with M-Pesa</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
+
 <body>
-  <div class="card">
-    <h1>Pay with M-Pesa</h1>
-    <p class="sub">Enter your phone number and amount to receive the PIN prompt on your handset.</p>
 
-    <form id="stkForm">
-      <label for="phone">Phone Number</label>
-      <input id="phone" name="phone" type="tel" placeholder="0712345678" required />
+  <main class="wrap">
 
-      <label for="amount">Amount (KES)</label>
-      <input id="amount" name="amount" type="number" min="1" step="1" placeholder="100" required />
+    <section class="checkout">
 
-      <button id="submitBtn" type="submit">Prompt M-Pesa PIN</button>
-    </form>
+      <h1>Pay with M-Pesa</h1>
 
-    <div id="statusBox" class="box"></div>
-  </div>
+      <p class="intro">
+        Enter your phone number and amount
+        to receive the PIN prompt on your handset.
+      </p>
 
-  <script>
-    const stkForm = document.getElementById("stkForm");
-    const submitBtn = document.getElementById("submitBtn");
-    const statusBox = document.getElementById("statusBox");
-    let timer = null;
+      <form id="payment-form">
 
-    function setBox(type, message) {
-      statusBox.className = "box " + type;
-      statusBox.textContent = message;
-    }
+        <label for="phone">Phone Number</label>
 
-    function clearTimer() {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-      }
-    }
+        <input
+          id="phone"
+          name="phone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          placeholder="0712345678"
+          maxlength="16"
+          required
+        >
 
-    function watchPayment(reference) {
-      let checks = 0;
-      const maxChecks = 36; // ~3 minutes at 5s intervals
+        <label for="amount">Amount (KES)</label>
 
-      timer = setInterval(async () => {
-        checks += 1;
-        try {
-          const res = await fetch(`/api/mpesa/verify/${encodeURIComponent(reference)}`);
-          const data = await res.json();
+        <input
+          id="amount"
+          name="amount"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="250000"
+          step="1"
+          placeholder="100"
+          required
+        >
 
-          if (data.status === "success") {
-            clearTimer();
-            submitBtn.disabled = false;
-            setBox("success", `Payment confirmed (KES ${data.amount ?? ""}). Ref: ${reference}`);
-          } else if (data.status === "failed" || data.status === "abandoned") {
-            clearTimer();
-            submitBtn.disabled = false;
-            setBox("error", `Payment ${data.status}: ${data.gatewayResponse || "Not completed."}`);
-          } else if (checks >= maxChecks) {
-            clearTimer();
-            submitBtn.disabled = false;
-            setBox("info", `Still awaiting confirmation. Reference: ${reference}`);
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }, 5000);
-    }
+        <button id="pay-button" type="submit">
+          Prompt M-Pesa PIN
+        </button>
 
-    stkForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      clearTimer();
+      </form>
 
-      const phone = document.getElementById("phone").value.trim();
-      const amount = document.getElementById("amount").value.trim();
+      <div
+        id="message"
+        class="message"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
 
-      submitBtn.disabled = true;
-      setBox("info", "Sending STK push request...");
+      <p class="notice">
+        Only approve a payment you personally initiated.
+        Never share your M-Pesa PIN.
+      </p>
 
-      try {
-        const res = await fetch("/api/mpesa/stk-push", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, amount }),
-        });
-        const data = await res.json();
+    </section>
 
-        if (!res.ok || !data.success) {
-          submitBtn.disabled = false;
-          setBox("error", data.message || "Could not send M-Pesa PIN prompt.");
-          return;
-        }
+  </main>
 
-        setBox("info", `${data.message} Ref: ${data.reference}`);
-        if (data.reference) {
-          watchPayment(data.reference);
-        } else {
-          submitBtn.disabled = false;
-        }
-      } catch (e) {
-        submitBtn.disabled = false;
-        setBox("error", "Network error reaching the server.");
-      }
-    });
-  </script>
+  <script src="/app.js" defer></script>
+
 </body>
 </html>
