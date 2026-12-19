@@ -6,20 +6,31 @@ require("dotenv").config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const PROVIDER_SECRET_KEY =
-  process.env.PROVIDER_SECRET_KEY || process.env.PAYSTACK_SECRET_KEY;
-const PROVIDER_API_BASE = (
-  process.env.PROVIDER_API_BASE || "https://api.zetupay.co.ke"
+const ZETUPAY_SECRET_KEY = process.env.ZETUPAY_SECRET_KEY;
+const ZETUPAY_API_BASE = (
+  process.env.ZETUPAY_API_BASE ||
+  process.env.PROVIDER_API_BASE ||
+  "https://api.zetupay.co.ke"
 ).replace(/\/+$/, "");
-const PROVIDER_STK_PATH = (
-  process.env.PROVIDER_STK_PATH || "/v1/charges/mobile-money"
+const ZETUPAY_STK_PATH = (
+  process.env.ZETUPAY_STK_PATH ||
+  process.env.PROVIDER_STK_PATH ||
+  "/v1/charges/mobile-money"
 ).replace(/^\/+/, "");
-const PROVIDER_VERIFY_PATH = (
-  process.env.PROVIDER_VERIFY_PATH || "/v1/transactions"
+const ZETUPAY_VERIFY_PATH = (
+  process.env.ZETUPAY_VERIFY_PATH ||
+  process.env.PROVIDER_VERIFY_PATH ||
+  "/v1/transactions"
 ).replace(/^\/+/, "");
-const PROVIDER_AMOUNT_MODE =
-  (process.env.PROVIDER_AMOUNT_MODE || "subunits").toLowerCase(); // "subunits" | "kes"
-const PROVIDER_WEBHOOK_SECRET = process.env.PROVIDER_WEBHOOK_SECRET || "";
+const ZETUPAY_AMOUNT_MODE = (
+  process.env.ZETUPAY_AMOUNT_MODE ||
+  process.env.PROVIDER_AMOUNT_MODE ||
+  "subunits"
+).toLowerCase(); // "subunits" | "kes"
+const ZETUPAY_WEBHOOK_SECRET =
+  process.env.ZETUPAY_WEBHOOK_SECRET ||
+  process.env.PROVIDER_WEBHOOK_SECRET ||
+  "";
 const FALLBACK_CHECKOUT_EMAIL = (process.env.FALLBACK_CHECKOUT_EMAIL || "").trim();
 
 app.use(
@@ -59,7 +70,7 @@ function normalizeStatus(rawStatus) {
 }
 
 function verifyWebhookSignature(req) {
-  if (!PROVIDER_WEBHOOK_SECRET) return true; // Only allow unsigned when explicitly unset
+  if (!ZETUPAY_WEBHOOK_SECRET) return true; // Only allow unsigned when explicitly unset
   const rawSig =
     req.headers["x-zetupay-signature"] ||
     req.headers["x-webhook-signature"] ||
@@ -68,11 +79,11 @@ function verifyWebhookSignature(req) {
 
   const cleaned = String(rawSig).replace(/^sha256=/i, "").trim();
   const expectedHex = crypto
-    .createHmac("sha256", PROVIDER_WEBHOOK_SECRET)
+    .createHmac("sha256", ZETUPAY_WEBHOOK_SECRET)
     .update(req.rawBody)
     .digest("hex");
   const expectedB64 = crypto
-    .createHmac("sha256", PROVIDER_WEBHOOK_SECRET)
+    .createHmac("sha256", ZETUPAY_WEBHOOK_SECRET)
     .update(req.rawBody)
     .digest("base64");
 
@@ -92,10 +103,10 @@ app.get("/healthz", (_req, res) => {
 
 app.post("/api/mpesa/stk-push", async (req, res) => {
   try {
-    if (!PROVIDER_SECRET_KEY) {
+    if (!ZETUPAY_SECRET_KEY) {
       return res.status(500).json({
         success: false,
-        message: "Payment provider is not configured on the server.",
+        message: "ZETUPAY_SECRET_KEY is not configured on the server.",
       });
     }
 
@@ -129,18 +140,18 @@ app.post("/api/mpesa/stk-push", async (req, res) => {
     }
 
     const amountPayload =
-      PROVIDER_AMOUNT_MODE === "kes"
+      ZETUPAY_AMOUNT_MODE === "kes"
         ? amountKes
         : Math.round(amountKes * 100);
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
-    const response = await fetch(`${PROVIDER_API_BASE}/${PROVIDER_STK_PATH}`, {
+    const response = await fetch(`${ZETUPAY_API_BASE}/${ZETUPAY_STK_PATH}`, {
       method: "POST",
       signal: controller.signal,
       headers: {
-        Authorization: `Bearer ${PROVIDER_SECRET_KEY}`,
+        Authorization: `Bearer ${ZETUPAY_SECRET_KEY}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -157,7 +168,7 @@ app.post("/api/mpesa/stk-push", async (req, res) => {
     if (!response.ok || data.status === false) {
       return res.status(response.status || 400).json({
         success: false,
-        message: data.message || "Provider rejected the M-Pesa STK push request.",
+        message: data.message || "ZetuPay rejected the M-Pesa STK push request.",
       });
     }
 
@@ -195,10 +206,10 @@ app.get("/api/mpesa/verify/:reference", async (req, res) => {
     }
 
     const cached = transactions.get(reference);
-    if (!PROVIDER_SECRET_KEY) {
+    if (!ZETUPAY_SECRET_KEY) {
       return res.status(500).json({
         success: false,
-        message: "Payment provider is not configured on the server.",
+        message: "ZETUPAY_SECRET_KEY is not configured on the server.",
       });
     }
 
@@ -206,10 +217,10 @@ app.get("/api/mpesa/verify/:reference", async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), 15000);
 
     const response = await fetch(
-      `${PROVIDER_API_BASE}/${PROVIDER_VERIFY_PATH}/${encodeURIComponent(reference)}`,
+      `${ZETUPAY_API_BASE}/${ZETUPAY_VERIFY_PATH}/${encodeURIComponent(reference)}`,
       {
         signal: controller.signal,
-        headers: { Authorization: `Bearer ${PROVIDER_SECRET_KEY}` },
+        headers: { Authorization: `Bearer ${ZETUPAY_SECRET_KEY}` },
       }
     ).finally(() => clearTimeout(timeout));
 
@@ -231,7 +242,7 @@ app.get("/api/mpesa/verify/:reference", async (req, res) => {
       status: normalizeStatus(tx.status || cached?.status || "pending"),
       amount:
         typeof tx.amount === "number"
-          ? PROVIDER_AMOUNT_MODE === "kes"
+          ? ZETUPAY_AMOUNT_MODE === "kes"
             ? tx.amount
             : tx.amount / 100
           : cached?.amount,
