@@ -1,16 +1,18 @@
 {
-  "name": "render-mpesa-paystack",
+  "name": "zetupay-stk-checkout",
   "version": "1.0.0",
-  "description": "Ready-to-deploy M-Pesa STK Push system (Frontend + Node.js Backend via Paystack) for Render",
+  "private": true,
   "main": "server.js",
-  "engines": {
-    "node": ">=18.0.0"
-  },
   "scripts": {
     "start": "node server.js"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "dotenv": "^16.4.5",
-    "express": "^4.21.1"
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0"
   }
 }
